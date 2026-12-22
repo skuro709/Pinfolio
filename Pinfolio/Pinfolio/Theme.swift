@@ -1,0 +1,257 @@
+import SwiftUI
+
+enum Theme {
+    static let bg = Color(red: 0.94, green: 0.91, blue: 0.84)
+    static let paper = Color(red: 1.00, green: 0.99, blue: 0.95)
+    static let ink = Color(red: 0.13, green: 0.19, blue: 0.23)
+    static let muted = Color(red: 0.45, green: 0.48, blue: 0.47)
+    static let danger = Color(red: 0.89, green: 0.23, blue: 0.18)
+
+    // テーマカラー（既定はオレンジ）
+    static var accent: Color { Accent.current.color }
+    static var accentDark: Color { Accent.current.dark }
+    static let green = Color(red: 0.12, green: 0.30, blue: 0.23)
+    static let line = Color(red: 0.85, green: 0.82, blue: 0.74)
+    static let cork = Color(red: 0.76, green: 0.57, blue: 0.38)
+}
+
+struct SpiralRings: View {
+    var count: Int = 14
+    var vertical: Bool = false
+
+    var body: some View {
+        Group {
+            if vertical {
+                VStack(spacing: 0) { rings }
+            } else {
+                HStack(spacing: 0) { rings }
+            }
+        }
+    }
+
+    private var rings: some View {
+        ForEach(0..<count, id: \.self) { _ in
+            ZStack {
+                Capsule()
+                    .stroke(Color(red: 0.35, green: 0.36, blue: 0.38), lineWidth: 1.6)
+                    .frame(width: vertical ? 16 : 7, height: vertical ? 7 : 16)
+                Circle()
+                    .fill(Theme.bg)
+                    .frame(width: 4, height: 4)
+                    .offset(x: vertical ? -7 : 0, y: vertical ? 0 : -7)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+// 山と赤い太陽とロープウェイの見出し絵
+struct HeaderArt: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.98, green: 0.88, blue: 0.76),
+                             Color(red: 0.97, green: 0.78, blue: 0.66)],
+                    startPoint: .top, endPoint: .bottom)
+
+                Circle()
+                    .fill(Theme.accent)
+                    .frame(width: h * 0.95, height: h * 0.95)
+                    .position(x: w * 0.63, y: h * 0.52)
+
+                mountain(points: [(0.30, 1.0), (0.48, 0.18), (0.56, 0.42), (0.64, 0.10), (0.84, 1.0)],
+                         w: w, h: h, color: Color(red: 0.20, green: 0.28, blue: 0.42))
+                mountain(points: [(0.44, 1.0), (0.58, 0.34), (0.66, 0.52), (0.74, 0.30), (0.92, 1.0)],
+                         w: w, h: h, color: Color(red: 0.30, green: 0.40, blue: 0.58))
+                // 雪
+                mountain(points: [(0.615, 0.24), (0.64, 0.10), (0.668, 0.25), (0.648, 0.20), (0.632, 0.27)],
+                         w: w, h: h, color: .white)
+                mountain(points: [(0.462, 0.30), (0.48, 0.18), (0.50, 0.31), (0.486, 0.26), (0.474, 0.33)],
+                         w: w, h: h, color: .white)
+
+                // ロープウェイの線
+                Path { p in
+                    p.move(to: CGPoint(x: w * 0.70, y: h * 0.06))
+                    p.addLine(to: CGPoint(x: w * 1.0, y: h * 0.42))
+                }
+                .stroke(Theme.ink.opacity(0.55), lineWidth: 1.2)
+
+                // ゴンドラ
+                VStack(spacing: 0) {
+                    Rectangle().fill(Theme.ink).frame(width: 2, height: h * 0.16)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.accent)
+                        HStack(spacing: 2) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 1)
+                                    .fill(Color.white.opacity(0.9))
+                                    .frame(width: h * 0.13, height: h * 0.16)
+                            }
+                        }
+                        .offset(y: -h * 0.06)
+                    }
+                    .frame(width: h * 0.62, height: h * 0.42)
+                }
+                .position(x: w * 0.855, y: h * 0.48)
+
+                // 鳥
+                ForEach(0..<3, id: \.self) { i in
+                    Bird()
+                        .stroke(Theme.ink.opacity(0.7), lineWidth: 1.4)
+                        .frame(width: 14, height: 6)
+                        .position(x: w * (0.34 + Double(i) * 0.045), y: h * (0.20 + Double(i % 2) * 0.10))
+                }
+            }
+            .clipped()
+        }
+    }
+
+    private func mountain(points: [(Double, Double)], w: CGFloat, h: CGFloat, color: Color) -> some View {
+        Path { p in
+            for (i, pt) in points.enumerated() {
+                let cg = CGPoint(x: w * pt.0, y: h * pt.1)
+                if i == 0 { p.move(to: cg) } else { p.addLine(to: cg) }
+            }
+            p.closeSubpath()
+        }
+        .fill(color)
+    }
+}
+
+struct Bird: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        p.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.midY),
+                       control: CGPoint(x: rect.minX + rect.width * 0.25, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.midY),
+                       control: CGPoint(x: rect.minX + rect.width * 0.75, y: rect.minY))
+        return p
+    }
+}
+
+struct PinDot: View {
+    var color: Color = Theme.accent
+    var size: CGFloat = 11
+
+    var body: some View {
+        ZStack {
+            Circle().fill(color)
+            Circle().fill(Color.white.opacity(0.55))
+                .frame(width: size * 0.38, height: size * 0.38)
+                .offset(x: -size * 0.18, y: -size * 0.18)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.30), radius: 1.5, x: 0, y: 1.5)
+    }
+}
+
+struct CheckBox: View {
+    var done: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(done ? Theme.green : Theme.muted.opacity(0.7), lineWidth: 1.4)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(done ? Theme.green : Color.clear))
+                    .frame(width: 17, height: 17)
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct StickyNote: View {
+    var task: TaskItem
+    var compact: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 1 : 4) {
+            HStack(alignment: .top, spacing: 4) {
+                Text(task.title)
+                    .font(.system(size: compact ? 9.5 : 14, weight: .semibold, design: .rounded))
+                    .foregroundColor(Theme.ink)
+                    .strikethrough(task.done)
+                    .lineLimit(compact ? 2 : 3)
+                Spacer(minLength: 0)
+                if !compact, let t = task.timeText {
+                    Text(t)
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundColor(Theme.ink.opacity(0.55))
+                }
+            }
+            if !compact && !task.details.isEmpty {
+                Text(task.details)
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundColor(Theme.ink.opacity(0.65))
+                    .lineLimit(3)
+            }
+            if !compact {
+                Spacer(minLength: 0)
+                HStack {
+                    if !task.project.isEmpty {
+                        Text(task.project)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(Theme.ink.opacity(0.55))
+                    }
+                    Spacer()
+                    Text(task.day.text("M/d"))
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(Theme.ink.opacity(0.45))
+                    if task.done {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundColor(Theme.green)
+                    }
+                }
+            }
+        }
+        .padding(compact ? 5 : 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            ZStack(alignment: .bottomTrailing) {
+                task.color.fill
+                // 折れた角
+                Path { p in
+                    let s: CGFloat = compact ? 8 : 16
+                    p.move(to: CGPoint(x: 0, y: s))
+                    p.addLine(to: CGPoint(x: s, y: s))
+                    p.addLine(to: CGPoint(x: s, y: 0))
+                    p.closeSubpath()
+                }
+                .fill(Color.white.opacity(0.45))
+                .frame(width: compact ? 8 : 16, height: compact ? 8 : 16)
+            }
+        )
+        .overlay(alignment: .top) {
+            if task.pinned {
+                PinDot(color: task.color.pin, size: compact ? 8 : 12)
+                    .offset(y: compact ? -4 : -6)
+            }
+        }
+        .shadow(color: .black.opacity(0.18), radius: compact ? 2 : 5, x: 0, y: compact ? 1.5 : 4)
+        .opacity(task.done && !compact ? 0.75 : 1)
+    }
+}
+
+struct PaperCard<Content: View>: View {
+    var radius: CGFloat = 14
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .background(RoundedRectangle(cornerRadius: radius).fill(Theme.paper))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(Theme.line, lineWidth: 1))
+            .shadow(color: .black.opacity(0.10), radius: 8, x: 0, y: 3)
+    }
+}
