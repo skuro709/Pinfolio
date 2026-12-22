@@ -178,8 +178,9 @@ final class FocusEngine: ObservableObject {
 
     init() {
         let saved = UserDefaults.standard.integer(forKey: "defaultFocusMinutes")
-        minutes = saved > 0 ? saved : 25
-        remaining = minutes * 60
+        let initial = saved > 0 ? saved : 25
+        minutes = initial
+        remaining = initial * 60
     }
     @Published var running: Bool = false
     @Published var taskID: UUID? = nil
