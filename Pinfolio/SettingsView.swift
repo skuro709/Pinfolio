@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WidgetKit
+import UserNotifications
 
 struct SettingsView: View {
     @EnvironmentObject var store: Store
@@ -44,6 +45,8 @@ struct SettingsView: View {
                     }
                     .padding(.bottom, 8)
 
+                    ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(sections.enumerated()), id: \.offset) { index, item in
                         Button {
                             section = index
@@ -61,20 +64,22 @@ struct SettingsView: View {
                                 Spacer()
                             }
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 5)
                             .background(RoundedRectangle(cornerRadius: 10)
                                 .fill(section == index ? Theme.accent.opacity(0.12) : Color.clear))
                         }
                         .buttonStyle(.plain)
                     }
-                    Spacer()
+                    }
+                    }
+                    Spacer(minLength: 4)
                     Text("バージョン \(versionText)")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(Theme.muted)
                         .padding(.leading, 8)
                 }
                 .padding(14)
-                .frame(width: 196, alignment: .leading)
+                .frame(width: 176, alignment: .leading)
                 .frame(maxHeight: .infinity, alignment: .top)
             }
 
@@ -152,14 +157,9 @@ struct SettingsView: View {
                             Text(accent.label)
                                 .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundColor(Theme.ink)
-                            if accent == .orange {
-                                Text("既定")
-                                    .font(.system(size: 10))
-                                    .foregroundColor(Theme.muted)
-                            }
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .frame(height: 92)
                         .background(RoundedRectangle(cornerRadius: 12)
                             .fill(settings.accentName == accent.rawValue ? accent.color.opacity(0.14) : Theme.bg.opacity(0.6)))
                         .overlay(RoundedRectangle(cornerRadius: 12)
@@ -194,7 +194,15 @@ struct SettingsView: View {
     private var focusSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             heading("集中タイマー", "ダイヤルの最初の時間と、終わったときの知らせ方です。")
-            row(title: "最初の時間", note: "アプリを開いたときのダイヤルの位置です") {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("最初の時間")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(Theme.ink)
+                    Text("アプリを開いたときのダイヤルの位置です")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Theme.muted)
+                }
                 HStack(spacing: 6) {
                     ForEach([5, 15, 25, 45, 60], id: \.self) { m in
                         Button("\(m)分") {
@@ -204,19 +212,31 @@ struct SettingsView: View {
                             }
                         }
                         .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundColor(settings.defaultFocusMinutes == m ? .white : Theme.ink)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(Capsule().fill(settings.defaultFocusMinutes == m ? Theme.accent : Theme.bg))
                         .buttonStyle(.plain)
                     }
+                    Spacer(minLength: 0)
                 }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.bg.opacity(0.55)))
             row(title: "振動で知らせる", note: "集中が終わったときに震えます") {
                 Toggle("", isOn: $settings.haptics).labelsHidden()
             }
-            row(title: "音で知らせる", note: "集中が終わったときに短い音が鳴ります") {
+            row(title: "音で知らせる", note: "アプリを閉じていても、終わったときに通知で知らせます") {
                 Toggle("", isOn: $settings.sound).labelsHidden()
+                    .onChange(of: settings.sound) { on in
+                        if on {
+                            UNUserNotificationCenter.current()
+                                .requestAuthorization(options: [.alert, .sound]) { _, _ in }
+                        }
+                    }
             }
         }
     }
@@ -281,11 +301,12 @@ struct SettingsView: View {
             iconMessage = "この環境ではアイコンを切り替えられませんでした。"
             return
         }
+        // 成功時はシステム側の確認が出るので、ここでは失敗したときだけ知らせる
         UIApplication.shared.setAlternateIconName(choice.name) { error in
-            DispatchQueue.main.async {
-                iconMessage = error == nil
-                    ? "アイコンを\(choice.label)に変えました。"
-                    : "アイコンを切り替えられませんでした。"
+            if error != nil {
+                DispatchQueue.main.async {
+                    iconMessage = "アイコンを切り替えられませんでした。"
+                }
             }
         }
     }
@@ -442,12 +463,16 @@ struct SettingsView: View {
     private var infoSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             heading("情報", "Pinfolio \(versionText)")
-            linkCard(icon: "chevron.left.forwardslash.chevron.right",
-                     title: "リポジトリ", note: "最新版と変更内容",
-                     url: AppConfig.repositoryURL)
-            linkCard(icon: "bubble.left.and.bubble.right",
-                     title: "Discord", note: "要望・不具合の連絡先",
-                     url: AppConfig.communityURL)
+            if !AppConfig.repositoryURL.isEmpty {
+                linkCard(icon: "chevron.left.forwardslash.chevron.right",
+                         title: "リポジトリ", note: "最新版と変更内容",
+                         url: AppConfig.repositoryURL)
+            }
+            if !AppConfig.communityURL.isEmpty {
+                linkCard(icon: "bubble.left.and.bubble.right",
+                         title: "Discord", note: "要望・不具合の連絡先",
+                         url: AppConfig.communityURL)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text("ライセンス")
                     .font(.system(size: 13.5, weight: .bold))

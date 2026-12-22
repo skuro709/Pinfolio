@@ -107,69 +107,82 @@ struct CalendarWidgetView: View {
         f.locale = Locale(identifier: "en_US")
         f.dateFormat = "MMMM"
 
-        return VStack(spacing: family == .systemLarge ? 5 : 3) {
-            HStack(alignment: .lastTextBaseline, spacing: 7) {
-                Text(f.string(from: entry.date))
-                    .font(.system(size: family == .systemLarge ? 24 : 19, weight: .bold, design: .serif))
-                    .foregroundColor(WTheme.ink)
-                Text(entry.date.text("yyyy"))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundColor(WTheme.muted)
-                Spacer()
-                Circle().fill(Shared.accent).frame(width: 13, height: 13)
-            }
-
-            HStack(spacing: 0) {
-                ForEach(labels, id: \.self) { label in
-                    Text(label)
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundColor(label == "日" ? Shared.accent : WTheme.muted)
-                        .frame(maxWidth: .infinity)
+        let large = family == .systemLarge
+        return GeometryReader { geo in
+            let headerH: CGFloat = large ? 30 : 20
+            let weekdayH: CGFloat = large ? 14 : 11
+            let rowH = max(14, (geo.size.height - headerH - weekdayH - 8) / 6)
+            VStack(spacing: 2) {
+                HStack(alignment: .lastTextBaseline, spacing: 7) {
+                    Text(f.string(from: entry.date))
+                        .font(.system(size: large ? 24 : 16, weight: .bold, design: .serif))
+                        .foregroundColor(WTheme.ink)
+                        .lineLimit(1)
+                    Text(entry.date.text("yyyy"))
+                        .font(.system(size: large ? 11 : 9.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(WTheme.muted)
+                    Spacer()
+                    Circle().fill(Shared.accent).frame(width: large ? 13 : 10, height: large ? 13 : 10)
                 }
-            }
+                .frame(height: headerH)
 
-            ForEach(0..<6, id: \.self) { week in
                 HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { dow in
-                        let day = cal.date(byAdding: .day, value: week * 7 + dow, to: first) ?? first
-                        dayCell(day: day, inMonth: cal.isDate(day, equalTo: entry.date, toGranularity: .month))
+                    ForEach(labels, id: \.self) { label in
+                        Text(label)
+                            .font(.system(size: large ? 9.5 : 8.5, weight: .bold))
+                            .foregroundColor(label == "日" ? Shared.accent : WTheme.muted)
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                .frame(maxHeight: .infinity)
+                .frame(height: weekdayH)
+
+                ForEach(0..<6, id: \.self) { week in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { dow in
+                            let day = cal.date(byAdding: .day, value: week * 7 + dow, to: first) ?? first
+                            dayCell(day: day, inMonth: cal.isDate(day, equalTo: entry.date, toGranularity: .month),
+                                    height: rowH)
+                        }
+                    }
+                    .frame(height: rowH)
+                }
             }
+            .padding(large ? 13 : 10)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .padding(13)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(WTheme.paper)
     }
 
-    private func dayCell(day: Date, inMonth: Bool) -> some View {
+    private func dayCell(day: Date, inMonth: Bool, height: CGFloat) -> some View {
         let dayTasks = tasks(on: day, from: entry.tasks)
         let isToday = Calendar.current.isDate(day, inSameDayAs: entry.date)
-        return VStack(spacing: 2) {
+        let large = family == .systemLarge
+        return VStack(spacing: 1) {
             ZStack {
                 if isToday {
                     Circle().fill(Shared.accent)
-                        .frame(width: family == .systemLarge ? 23 : 19,
-                               height: family == .systemLarge ? 23 : 19)
+                        .frame(width: large ? 23 : 16, height: large ? 23 : 16)
                 }
                 Text("\(Calendar.current.component(.day, from: day))")
-                    .font(.system(size: family == .systemLarge ? 12.5 : 10.5,
+                    .font(.system(size: large ? 12.5 : 9.5,
                                   weight: isToday ? .bold : .semibold, design: .rounded))
                     .foregroundColor(isToday ? .white : (inMonth ? WTheme.ink : WTheme.muted.opacity(0.5)))
             }
+            .frame(height: large ? 24 : 16)
             HStack(spacing: 2.5) {
                 ForEach(dayTasks.prefix(3)) { task in
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(task.noteColor)
                         .overlay(RoundedRectangle(cornerRadius: 1.5).stroke(task.pinColor.opacity(0.55), lineWidth: 0.7))
-                        .frame(width: 8, height: 6)
+                        .frame(width: large ? 8 : 6, height: large ? 6 : 4)
                         .rotationEffect(.degrees(-4))
                 }
             }
-            .frame(height: 7)
+            .frame(height: large ? 7 : 4)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipped()
     }
 }
 

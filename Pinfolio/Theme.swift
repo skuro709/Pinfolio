@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+import UIKit
 
 enum Theme {
     static let bg = Color(red: 0.94, green: 0.91, blue: 0.84)
@@ -182,7 +184,7 @@ struct StickyNote: View {
                     .font(.system(size: compact ? 9.5 : 14, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.ink)
                     .strikethrough(task.done)
-                    .lineLimit(compact ? 2 : 3)
+                    .lineLimit(compact ? 1 : 3)
                 Spacer(minLength: 0)
                 if !compact, let t = task.timeText {
                     Text(t)
@@ -216,7 +218,7 @@ struct StickyNote: View {
                 }
             }
         }
-        .padding(compact ? 5 : 10)
+        .padding(compact ? 4 : 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             ZStack(alignment: .bottomTrailing) {
@@ -253,5 +255,18 @@ struct PaperCard<Content: View>: View {
             .background(RoundedRectangle(cornerRadius: radius).fill(Theme.paper))
             .overlay(RoundedRectangle(cornerRadius: radius).stroke(Theme.line, lineWidth: 1))
             .shadow(color: .black.opacity(0.10), radius: 8, x: 0, y: 3)
+    }
+}
+
+// ページをめくる音
+enum PaperSound {
+    private static var player: AVAudioPlayer?
+
+    static func play() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        guard let url = Bundle.main.url(forResource: "paper", withExtension: "wav") else { return }
+        player = try? AVAudioPlayer(contentsOf: url)
+        player?.volume = 0.7
+        player?.play()
     }
 }

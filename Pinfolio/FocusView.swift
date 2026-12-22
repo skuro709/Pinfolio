@@ -18,12 +18,13 @@ struct FocusView: View {
                 .frame(maxWidth: .infinity)
 
                 PaperCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text("Focus timer")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(Theme.muted)
                         Text(engine.timeText)
-                            .font(.system(size: 52, weight: .bold, design: .rounded))
+                            .font(.system(size: 44, weight: .bold, design: .rounded))
                             .foregroundColor(Theme.ink)
                             .monospacedDigit()
 
@@ -128,7 +129,9 @@ struct FocusView: View {
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .frame(width: min(360, geo.size.width * 0.46))
             }

@@ -92,7 +92,7 @@ struct WeekView: View {
                     .buttonStyle(.plain)
                     .padding(.top, 8)
                 }
-                ForEach(dayTasks.prefix(3)) { task in
+                ForEach(dayTasks.prefix(2)) { task in
                     HStack(spacing: 7) {
                         CheckBox(done: task.done) { store.toggleDone(task) }
                         if let t = task.timeText {
@@ -128,13 +128,13 @@ struct WeekView: View {
                         }
                     }
                 }
-                if dayTasks.count > 3 {
-                    Text("他 \(dayTasks.count - 3) 件")
+                if dayTasks.count > 2 {
+                    Text("他 \(dayTasks.count - 2) 件")
                         .font(.system(size: 10.5))
                         .foregroundColor(Theme.muted)
                 }
             }
-            .padding(.vertical, 7)
+            .padding(.vertical, 5)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
@@ -167,7 +167,7 @@ struct WeekView: View {
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundColor(Theme.ink)
             }
-            .frame(width: 46, height: 46)
+            .frame(width: 40, height: 40)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("今週の進み具合")

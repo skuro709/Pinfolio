@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import UserNotifications
 
 enum NoteColor: String, Codable, CaseIterable {
     case yellow, pink, mint, blue, peach, lavender
@@ -156,18 +157,18 @@ final class Store: ObservableObject {
         let today = cal.startOfDay(for: Date())
         func day(_ offset: Int) -> Date { cal.date(byAdding: .day, value: offset, to: today) ?? today }
         return [
-            TaskItem(title: "朝のスケッチ", project: "Studio", day: day(0), minutesOfDay: 8 * 60 + 30, color: .mint, pinned: true, done: true),
-            TaskItem(title: "v2を出す", details: "最終確認をしてから公開する", project: "Studio", day: day(0), minutesOfDay: 10 * 60, color: .pink, pinned: true),
-            TaskItem(title: "チーム確認", project: "Studio", day: day(0), minutesOfDay: 13 * 60, color: .yellow),
-            TaskItem(title: "包装レビュー", project: "Forma", day: day(0), minutesOfDay: 15 * 60 + 30, color: .blue),
-            TaskItem(title: "写真撮影", details: "35mmレンズと予備フィルム", project: "Alpine", day: day(2), minutesOfDay: 9 * 60, color: .yellow, pinned: true),
-            TaskItem(title: "休みの日", details: "湖の上の小道へ行く", project: "Personal", day: day(4), minutesOfDay: 9 * 60, color: .blue, pinned: true),
-            TaskItem(title: "ロゴ確認", details: "2案を並べて比べる", project: "Forma", day: day(5), minutesOfDay: 13 * 60 + 30, color: .mint, pinned: true),
-            TaskItem(title: "現地調査", project: "Studio", day: day(-3), minutesOfDay: 11 * 60, color: .blue, pinned: true, done: true),
-            TaskItem(title: "原稿を送る", project: "Alpine", day: day(7), minutesOfDay: 12 * 60 + 30, color: .mint, pinned: true),
-            TaskItem(title: "素材を書き出す", project: "Forma", day: day(9), minutesOfDay: 16 * 60 + 30, color: .peach),
-            TaskItem(title: "Anaと昼食", project: "Personal", day: day(1), minutesOfDay: 12 * 60 + 30, color: .peach),
-            TaskItem(title: "色校正を送る", project: "Forma", day: day(3), minutesOfDay: 17 * 60, color: .lavender)
+            TaskItem(title: "買い物", details: "牛乳、卵、野菜", project: "生活", day: day(0), minutesOfDay: 10 * 60, color: .mint, pinned: true),
+            TaskItem(title: "友達と昼食", project: "約束", day: day(0), minutesOfDay: 12 * 60 + 30, color: .pink, pinned: true),
+            TaskItem(title: "洗濯", project: "生活", day: day(0), minutesOfDay: 15 * 60, color: .yellow),
+            TaskItem(title: "部屋の片付け", project: "生活", day: day(0), minutesOfDay: 17 * 60, color: .blue),
+            TaskItem(title: "歯医者", details: "保険証を持っていく", project: "健康", day: day(2), minutesOfDay: 9 * 60 + 30, color: .yellow, pinned: true),
+            TaskItem(title: "散歩", details: "川沿いの道を歩く", project: "休日", day: day(4), minutesOfDay: 9 * 60, color: .blue, pinned: true),
+            TaskItem(title: "映画を見る", project: "休日", day: day(5), minutesOfDay: 14 * 60, color: .mint, pinned: true),
+            TaskItem(title: "支払い", project: "生活", day: day(-3), minutesOfDay: 11 * 60, color: .blue, pinned: true, done: true),
+            TaskItem(title: "誕生日プレゼントを買う", project: "約束", day: day(7), minutesOfDay: 12 * 60 + 30, color: .mint, pinned: true),
+            TaskItem(title: "本を返す", project: "生活", day: day(9), minutesOfDay: 16 * 60 + 30, color: .peach),
+            TaskItem(title: "朝のストレッチ", project: "健康", day: day(1), minutesOfDay: 7 * 60 + 30, color: .peach, done: true),
+            TaskItem(title: "会議", project: "仕事", day: day(3), minutesOfDay: 13 * 60, color: .lavender)
         ]
     }
 }
@@ -185,6 +186,9 @@ final class FocusEngine: ObservableObject {
     @Published var running: Bool = false
     @Published var taskID: UUID? = nil
 
+    private var endDate: Date? = nil
+    private static let noticeID = "pinfolio-focus-finished"
+
     var timeText: String {
         String(format: "%d:%02d", remaining / 60, remaining % 60)
     }
@@ -198,24 +202,58 @@ final class FocusEngine: ObservableObject {
     }
 
     func startPause() {
-        if remaining <= 0 { remaining = minutes * 60 }
-        running.toggle()
+        if running {
+            if let end = endDate {
+                remaining = max(0, Int(ceil(end.timeIntervalSinceNow)))
+            }
+            endDate = nil
+            running = false
+            cancelNotice()
+        } else {
+            if remaining <= 0 { remaining = minutes * 60 }
+            endDate = Date().addingTimeInterval(TimeInterval(remaining))
+            running = true
+            scheduleNotice(after: remaining)
+        }
     }
 
     func reset() {
         running = false
+        endDate = nil
         remaining = minutes * 60
+        cancelNotice()
     }
 
-    // 終了した瞬間だけtrueを返す
+    // 終了した瞬間だけtrueを返す。閉じている間も終了時刻から数える
     func tick() -> Bool {
-        guard running else { return false }
-        if remaining > 0 { remaining -= 1 }
+        guard running, let end = endDate else { return false }
+        remaining = max(0, Int(ceil(end.timeIntervalSinceNow)))
         if remaining <= 0 {
             running = false
+            endDate = nil
             return true
         }
         return false
+    }
+
+    // アプリを閉じていても知らせる通知
+    private func scheduleNotice(after seconds: Int) {
+        cancelNotice()
+        guard UserDefaults.standard.bool(forKey: "sound"), seconds > 0 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "集中が終わりました"
+        content.body = "お疲れさまでした"
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(
+            timeInterval: TimeInterval(seconds), repeats: false)
+        let request = UNNotificationRequest(
+            identifier: FocusEngine.noticeID, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    private func cancelNotice() {
+        UNUserNotificationCenter.current()
+            .removePendingNotificationRequests(withIdentifiers: [FocusEngine.noticeID])
     }
 }
 

@@ -39,7 +39,7 @@ struct ContentView: View {
         ZStack {
             Theme.bg.ignoresSafeArea()
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 topBar
                 Group {
                     if showingSettings {
@@ -51,8 +51,8 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
 
             if let day = zoomDay {
                 DayZoomView(day: day, draft: $draft) {
@@ -109,8 +109,8 @@ struct ContentView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 7) {
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 7).fill(Theme.accent)
                         .frame(width: 27, height: 27)
@@ -120,11 +120,13 @@ struct ContentView: View {
                         .rotationEffect(.degrees(35))
                 }
                 Text("Pinfolio")
-                    .font(.system(size: 18, weight: .bold, design: .serif))
+                    .font(.system(size: 16, weight: .bold, design: .serif))
                     .foregroundColor(Theme.ink)
+                    .lineLimit(1)
+                    .fixedSize()
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             HStack(spacing: 2) {
                 ForEach(Tab.allCases, id: \.self) { item in
@@ -136,11 +138,13 @@ struct ContentView: View {
                             Image(systemName: item.icon)
                                 .font(.system(size: 11.5, weight: .semibold))
                             Text(item.rawValue)
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                         .foregroundColor(tab == item ? Theme.ink : Theme.muted)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
                         .background(Capsule().fill(tab == item ? Theme.paper : Color.clear))
                         .shadow(color: tab == item ? .black.opacity(0.10) : .clear, radius: 4, x: 0, y: 2)
                     }
@@ -151,7 +155,7 @@ struct ContentView: View {
             .background(Capsule().fill(Color.white.opacity(0.45)))
             .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Button {
                 showingSettings.toggle()
@@ -159,7 +163,7 @@ struct ContentView: View {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(showingSettings ? .white : Theme.ink)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 32, height: 32)
                     .background(Circle().fill(showingSettings ? Theme.accent : Theme.paper))
                     .overlay(Circle().stroke(Theme.line, lineWidth: 1))
             }
@@ -171,7 +175,7 @@ struct ContentView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Theme.ink)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 32, height: 32)
                     .background(Circle().fill(Theme.paper))
                     .overlay(Circle().stroke(Theme.line, lineWidth: 1))
             }
@@ -184,11 +188,13 @@ struct ContentView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .bold))
                     Text("新しい予定")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 12.5, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 .foregroundColor(.white)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
                 .background(Capsule().fill(Theme.accent))
                 .shadow(color: Theme.accent.opacity(0.35), radius: 6, x: 0, y: 3)
             }
@@ -205,7 +211,7 @@ struct ContentView: View {
                     openDay(day)
                 }
                 sidebar
-                    .frame(width: 218)
+                    .frame(width: 200)
             }
         case .week:
             WeekView(selectedDay: $selectedDay,
@@ -320,10 +326,14 @@ struct ContentView: View {
                         Text("Focus timer")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundColor(Theme.muted)
+                            .lineLimit(1)
+                            .fixedSize()
                         Text(engine.timeText)
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
                             .foregroundColor(Theme.ink)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                     Spacer()
                     Button {
