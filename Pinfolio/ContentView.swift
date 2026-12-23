@@ -36,20 +36,29 @@ struct ContentView: View {
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
+        GeometryReader { geo in
+        let portrait = geo.size.height > geo.size.width
         ZStack {
             Theme.bg.ignoresSafeArea()
 
             VStack(spacing: 8) {
-                topBar
+                if portrait {
+                    portraitTopBar
+                } else {
+                    topBar
+                }
                 Group {
                     if showingSettings {
                         SettingsView { showingSettings = false }
                     } else {
-                        content
+                        content(portrait: portrait)
                             .id("\(settings.accentName)-\(settings.weekStartsMonday)")
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if portrait {
+                    bottomTabBar
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -106,6 +115,91 @@ struct ContentView: View {
                 }
             }
         }
+        }
+    }
+
+    private var portraitTopBar: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 7).fill(Theme.accent)
+                    .frame(width: 27, height: 27)
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.white)
+                    .rotationEffect(.degrees(35))
+            }
+            Text("Pinfolio")
+                .font(.system(size: 16, weight: .bold, design: .serif))
+                .foregroundColor(Theme.ink)
+            Spacer()
+            Button {
+                showingSettings.toggle()
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(showingSettings ? .white : Theme.ink)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(showingSettings ? Theme.accent : Theme.paper))
+                    .overlay(Circle().stroke(Theme.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            Button {
+                searching = true
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Theme.ink)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(Theme.paper))
+                    .overlay(Circle().stroke(Theme.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            Button {
+                openNewTask(on: selectedDay)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .bold))
+                    Text("新しい予定")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Theme.accent))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var bottomTabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(Tab.allCases, id: \.self) { item in
+                Button {
+                    tab = item
+                    showingSettings = false
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 17, weight: .semibold))
+                        Text(item.rawValue)
+                            .font(.system(size: 10, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(tab == item && !showingSettings ? Theme.accent : Theme.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 12)
+                        .fill(tab == item && !showingSettings ? Theme.paper : Color.clear))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.55)))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1))
     }
 
     private var topBar: some View {
@@ -203,15 +297,22 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(portrait: Bool) -> some View {
         switch tab {
         case .calendar:
-            HStack(alignment: .top, spacing: 14) {
+            if portrait {
+                // 縦画面は画面全体にカレンダー
                 CalendarView(month: $month, selectedDay: $selectedDay) { day in
                     openDay(day)
                 }
-                sidebar
-                    .frame(width: 200)
+            } else {
+                HStack(alignment: .top, spacing: 14) {
+                    CalendarView(month: $month, selectedDay: $selectedDay) { day in
+                        openDay(day)
+                    }
+                    sidebar
+                        .frame(width: 200)
+                }
             }
         case .week:
             WeekView(selectedDay: $selectedDay,
@@ -242,9 +343,12 @@ struct ContentView: View {
                             Text(Calendar.current.isDateInToday(selectedDay) ? "Today" : selectedDay.text("M月d日"))
                                 .font(.system(size: 15, weight: .bold, design: .serif))
                                 .foregroundColor(Theme.ink)
-                            Text(selectedDay.text("EEEE"))
+                            Text(selectedDay.text("EEEE")
+                                 + (Holidays.name(for: selectedDay).map { "・" + $0 } ?? ""))
                                 .font(.system(size: 11.5))
-                                .foregroundColor(Theme.muted)
+                                .foregroundColor(Holidays.name(for: selectedDay) != nil
+                                                 ? Theme.danger : Theme.muted)
+                                .lineLimit(1)
                             Text(dayTasks.isEmpty ? "予定はありません" : "\(dayTasks.count) 件中 \(doneCount) 件完了")
                                 .font(.system(size: 11))
                                 .foregroundColor(Theme.muted)

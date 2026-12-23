@@ -19,7 +19,7 @@ struct CalendarWidget: Widget {
         }
         .configurationDisplayName("カレンダー")
         .description("今月のカレンダーと付箋の印を表示します。")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemLarge])
     }
 }
 
@@ -30,7 +30,29 @@ struct StickyWidget: Widget {
         }
         .configurationDisplayName("付箋")
         .description("ピン留めした次の予定を付箋で表示します。")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemMedium])
+    }
+}
+
+struct TimerWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "PinfolioTimer", provider: Provider()) { entry in
+            TimerWidgetView(entry: entry)
+        }
+        .configurationDisplayName("集中タイマー")
+        .description("ダイヤルと残り時間を表示します。")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "PinfolioWeek", provider: Provider()) { entry in
+            WeekWidgetView(entry: entry)
+        }
+        .configurationDisplayName("今週の予定")
+        .description("1週間の予定を曜日ごとに表示します。")
+        .supportedFamilies([.systemMedium])
     }
 }
 
@@ -40,5 +62,7 @@ struct PinfolioWidgets: WidgetBundle {
         TodayWidget()
         CalendarWidget()
         StickyWidget()
+        TimerWidget()
+        WeekWidget()
     }
 }

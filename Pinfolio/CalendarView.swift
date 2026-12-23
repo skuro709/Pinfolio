@@ -8,27 +8,40 @@ struct CalendarView: View {
     var onOpenDay: (Date) -> Void
 
     @State private var tearingMonth: Date? = nil
+    @State private var underMonth: Date? = nil
     @State private var tearProgress: CGFloat = 0
     @State private var dragX: CGFloat = 0
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                page(for: month, interactive: true, size: geo.size)
-                    .offset(x: tearingMonth == nil ? dragX * 0.55 : 0,
-                            y: tearingMonth == nil ? abs(dragX) * 0.06 : 0)
+                // 先月へ戻るときは、今の月が下に残り、前の月のページが戻ってくる
+                page(for: underMonth ?? month, interactive: tearingMonth == nil && underMonth == nil,
+                     size: geo.size)
+                    .offset(x: tearingMonth == nil && underMonth == nil ? dragX * 0.55 : 0,
+                            y: tearingMonth == nil && underMonth == nil ? abs(dragX) * 0.06 : 0)
                     .rotationEffect(.degrees(Double(dragX) * 0.012),
                                     anchor: dragX < 0 ? .topLeading : .topTrailing)
                     .shadow(color: .black.opacity(dragX == 0 ? 0 : 0.22),
                             radius: 12, x: dragX < 0 ? 6 : -6, y: 8)
 
-                if let old = tearingMonth {
-                    page(for: old, interactive: false, size: geo.size)
-                        .rotationEffect(.degrees(Double(-9 * tearProgress)), anchor: .topLeading)
-                        .offset(x: -geo.size.width * 0.85 * tearProgress,
-                                y: geo.size.height * 0.35 * tearProgress)
-                        .opacity(1 - Double(tearProgress) * 0.25)
-                        .shadow(color: .black.opacity(0.25), radius: 14, x: 6, y: 10)
+                if let overlay = tearingMonth {
+                    if underMonth == nil {
+                        // 来月: 今のページが破れて飛んでいく
+                        page(for: overlay, interactive: false, size: geo.size)
+                            .rotationEffect(.degrees(Double(-9 * tearProgress)), anchor: .topLeading)
+                            .offset(x: -geo.size.width * 0.85 * tearProgress,
+                                    y: geo.size.height * 0.35 * tearProgress)
+                            .opacity(1 - Double(tearProgress) * 0.25)
+                            .shadow(color: .black.opacity(0.25), radius: 14, x: 6, y: 10)
+                    } else {
+                        // 先月: 前のページが戻ってきて重なる
+                        page(for: overlay, interactive: false, size: geo.size)
+                            .rotationEffect(.degrees(Double(-9 * (1 - tearProgress))), anchor: .topLeading)
+                            .offset(x: -geo.size.width * 0.85 * (1 - tearProgress),
+                                    y: geo.size.height * 0.35 * (1 - tearProgress))
+                            .shadow(color: .black.opacity(0.25), radius: 14, x: 6, y: 10)
+                    }
                 }
             }
         }
@@ -61,9 +74,16 @@ struct CalendarView: View {
         guard tearingMonth == nil,
               let next = cal.date(byAdding: .month, value: n, to: month) else { return }
         PaperSound.play()
-        tearingMonth = month
-        // 指で引いた分から続きをめくる
-        tearProgress = min(0.45, abs(dragX) / 420)
+        if n > 0 {
+            tearingMonth = month
+            underMonth = nil
+            // 指で引いた分から続きをめくる
+            tearProgress = min(0.45, abs(dragX) / 420)
+        } else {
+            underMonth = month
+            tearingMonth = next.monthStart
+            tearProgress = min(0.45, abs(dragX) / 420)
+        }
         dragX = 0
         month = next.monthStart
         withAnimation(.timingCurve(0.25, 0.7, 0.3, 1.0, duration: 0.62)) {
@@ -71,6 +91,7 @@ struct CalendarView: View {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.68) {
             tearingMonth = nil
+            underMonth = nil
             tearProgress = 0
         }
     }
@@ -86,7 +107,7 @@ struct CalendarView: View {
 
             VStack(spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
-                    HeaderArt()
+                    HeaderArt(month: Calendar.current.component(.month, from: pageMonth))
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
                         Text(pageMonth.monthNameEN)
                             .font(.system(size: headerH * 0.52, weight: .bold, design: .serif))
@@ -174,6 +195,7 @@ struct CalendarView: View {
 
     private func cell(day: Date, inMonth: Bool, interactive: Bool, height: CGFloat) -> some View {
         let dayTasks = store.tasks(on: day)
+        let holiday = Holidays.name(for: day)
         let isToday = Calendar.current.isDateInToday(day)
         let isSelected = Calendar.current.isDate(day, inSameDayAs: selectedDay)
         return Button {
@@ -195,7 +217,15 @@ struct CalendarView: View {
                             }
                             Text("\(Calendar.current.component(.day, from: day))")
                                 .font(.system(size: 10.5, weight: isToday ? .bold : .semibold, design: .rounded))
-                                .foregroundColor(isToday ? .white : (inMonth ? Theme.ink : Theme.muted.opacity(0.55)))
+                                .foregroundColor(isToday ? .white
+                                    : (holiday != nil ? Theme.danger
+                                       : (inMonth ? Theme.ink : Theme.muted.opacity(0.55))))
+                        }
+                        if let holiday {
+                            Text(holiday)
+                                .font(.system(size: 7.5, weight: .semibold))
+                                .foregroundColor(Theme.danger)
+                                .lineLimit(1)
                         }
                         if dayTasks.count > noteSlots(height) {
                             Text("+\(dayTasks.count - noteSlots(height))")

@@ -166,7 +166,9 @@ struct CalendarWidgetView: View {
                 Text("\(Calendar.current.component(.day, from: day))")
                     .font(.system(size: large ? 12.5 : 9.5,
                                   weight: isToday ? .bold : .semibold, design: .rounded))
-                    .foregroundColor(isToday ? .white : (inMonth ? WTheme.ink : WTheme.muted.opacity(0.5)))
+                    .foregroundColor(isToday ? .white
+                        : (WHolidays.isHoliday(day) ? Color(red: 0.89, green: 0.23, blue: 0.18)
+                           : (inMonth ? WTheme.ink : WTheme.muted.opacity(0.5))))
             }
             .frame(height: large ? 24 : 16)
             HStack(spacing: 2.5) {
@@ -260,5 +262,120 @@ struct StickyWidgetView: View {
                 .padding(12)
             }
         }
+    }
+}
+
+struct TimerWidgetView: View {
+    var entry: Entry
+
+    var body: some View {
+        let remaining = Shared.focusRemaining(at: entry.date)
+        let total = max(1, Shared.focusMinutes * 60)
+        let ratio = Double(remaining) / Double(total)
+        VStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(WTheme.line, lineWidth: 7)
+                Circle()
+                    .trim(from: 0, to: ratio)
+                    .stroke(Shared.accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Capsule()
+                    .fill(Shared.accent)
+                    .frame(width: 3, height: 30)
+                    .offset(y: -15)
+                    .rotationEffect(.degrees(ratio * 360))
+                Circle().fill(WTheme.ink).frame(width: 7, height: 7)
+            }
+            .frame(width: 84, height: 84)
+            Text(String(format: "%d:%02d", remaining / 60, remaining % 60))
+                .font(.system(size: 19, weight: .bold, design: .rounded))
+                .foregroundColor(WTheme.ink)
+                .monospacedDigit()
+            Text(Shared.focusRunning ? "集中しています" : "集中タイマー")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundColor(WTheme.muted)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WTheme.paper)
+    }
+}
+
+struct WeekWidgetView: View {
+    var entry: Entry
+
+    var body: some View {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: entry.date)
+        let weekday = cal.component(.weekday, from: today)
+        let offset = Shared.weekStartsMonday ? (weekday + 5) % 7 : weekday - 1
+        let first = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("今週の予定")
+                    .font(.system(size: 13, weight: .bold, design: .serif))
+                    .foregroundColor(WTheme.ink)
+                Text("\(first.text("M/d")) – \(cal.date(byAdding: .day, value: 6, to: first)?.text("M/d") ?? "")")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundColor(WTheme.muted)
+                Spacer()
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 11))
+                    .foregroundColor(Shared.accent)
+                    .rotationEffect(.degrees(35))
+            }
+            HStack(alignment: .top, spacing: 4) {
+                ForEach(0..<7, id: \.self) { i in
+                    let day = cal.date(byAdding: .day, value: i, to: first) ?? first
+                    dayColumn(day: day, isToday: cal.isDate(day, inSameDayAs: today))
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(WTheme.paper)
+    }
+
+    private func dayColumn(day: Date, isToday: Bool) -> some View {
+        let dayTasks = tasks(on: day, from: entry.tasks)
+        let holiday = WHolidays.isHoliday(day)
+        return VStack(spacing: 3) {
+            Text(day.text("E"))
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundColor(holiday ? Color(red: 0.89, green: 0.23, blue: 0.18) : WTheme.muted)
+            ZStack {
+                if isToday {
+                    Circle().fill(Shared.accent).frame(width: 20, height: 20)
+                }
+                Text("\(Calendar.current.component(.day, from: day))")
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundColor(isToday ? .white
+                        : (holiday ? Color(red: 0.89, green: 0.23, blue: 0.18) : WTheme.ink))
+            }
+            .frame(height: 20)
+            ForEach(dayTasks.prefix(2)) { task in
+                Text(task.title)
+                    .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(WTheme.ink)
+                    .strikethrough(task.done)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 2)
+                    .frame(maxWidth: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(task.noteColor))
+            }
+            if dayTasks.count > 2 {
+                Text("+\(dayTasks.count - 2)")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundColor(WTheme.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 8)
+            .fill(isToday ? Shared.accent.opacity(0.10) : Color.clear))
     }
 }

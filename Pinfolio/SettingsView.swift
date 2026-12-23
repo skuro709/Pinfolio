@@ -25,83 +25,51 @@ struct SettingsView: View {
     ]
 
     var body: some View {
-        HStack(spacing: 14) {
-            PaperCard {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Button {
-                            onClose()
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(Theme.ink)
-                                .frame(width: 30, height: 30)
-                                .background(Circle().fill(Theme.bg))
-                        }
-                        .buttonStyle(.plain)
-                        Text("設定")
-                            .font(.system(size: 19, weight: .bold, design: .serif))
-                            .foregroundColor(Theme.ink)
-                    }
-                    .padding(.bottom, 8)
-
-                    ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(sections.enumerated()), id: \.offset) { index, item in
-                        Button {
-                            section = index
-                        } label: {
-                            HStack(spacing: 9) {
-                                Image(systemName: item.1)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(section == index ? .white : Theme.accent)
-                                    .frame(width: 26, height: 26)
-                                    .background(RoundedRectangle(cornerRadius: 7)
-                                        .fill(section == index ? Theme.accent : Theme.accent.opacity(0.13)))
-                                Text(item.0)
-                                    .font(.system(size: 13.5, weight: section == index ? .bold : .medium))
-                                    .foregroundColor(Theme.ink)
-                                Spacer()
+        GeometryReader { geo in
+            if geo.size.height > geo.size.width {
+                VStack(spacing: 10) {
+                    PaperCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            headerRow
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(Array(sections.enumerated()), id: \.offset) { index, item in
+                                        menuButton(index: index, item: item, compact: true)
+                                    }
+                                }
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(RoundedRectangle(cornerRadius: 10)
-                                .fill(section == index ? Theme.accent.opacity(0.12) : Color.clear))
                         }
-                        .buttonStyle(.plain)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    }
-                    }
-                    Spacer(minLength: 4)
-                    Text("バージョン \(versionText)")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(Theme.muted)
-                        .padding(.leading, 8)
+                    detailCard
                 }
-                .padding(14)
-                .frame(width: 176, alignment: .leading)
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
-
-            PaperCard {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        switch section {
-                        case 0: themeSection
-                        case 1: displaySection
-                        case 2: focusSection
-                        case 3: iconSection
-                        case 4: widgetSection
-                        case 5: dataSection
-                        case 6: helpSection
-                        default: infoSection
+            } else {
+                HStack(spacing: 14) {
+                    PaperCard {
+                        VStack(alignment: .leading, spacing: 4) {
+                            headerRow
+                                .padding(.bottom, 8)
+                            ScrollView(showsIndicators: false) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    ForEach(Array(sections.enumerated()), id: \.offset) { index, item in
+                                        menuButton(index: index, item: item, compact: false)
+                                    }
+                                }
+                            }
+                            Spacer(minLength: 4)
+                            Text("バージョン \(versionText)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(Theme.muted)
+                                .padding(.leading, 8)
                         }
+                        .padding(14)
+                        .frame(width: 176, alignment: .leading)
+                        .frame(maxHeight: .infinity, alignment: .top)
                     }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    detailCard
                 }
             }
-            .frame(maxWidth: .infinity)
         }
         .confirmationDialog(confirmTitle, isPresented: confirmBinding, titleVisibility: .visible) {
             Button(confirmButton, role: .destructive) { runConfirm() }
@@ -114,6 +82,78 @@ struct SettingsView: View {
         } message: {
             Text(iconMessage ?? "")
         }
+    }
+
+    private var headerRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                onClose()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Theme.ink)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Theme.bg))
+            }
+            .buttonStyle(.plain)
+            Text("設定")
+                .font(.system(size: 19, weight: .bold, design: .serif))
+                .foregroundColor(Theme.ink)
+            Spacer()
+            Text("バージョン \(versionText)")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(Theme.muted)
+        }
+    }
+
+    private func menuButton(index: Int, item: (String, String), compact: Bool) -> some View {
+        Button {
+            section = index
+        } label: {
+            HStack(spacing: compact ? 6 : 9) {
+                Image(systemName: item.1)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(section == index ? .white : Theme.accent)
+                    .frame(width: 26, height: 26)
+                    .background(RoundedRectangle(cornerRadius: 7)
+                        .fill(section == index ? Theme.accent : Theme.accent.opacity(0.13)))
+                Text(item.0)
+                    .font(.system(size: 13.5, weight: section == index ? .bold : .medium))
+                    .foregroundColor(Theme.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                if !compact {
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 10)
+                .fill(section == index ? Theme.accent.opacity(0.12) : Color.clear))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var detailCard: some View {
+        PaperCard {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch section {
+                    case 0: themeSection
+                    case 1: displaySection
+                    case 2: focusSection
+                    case 3: iconSection
+                    case 4: widgetSection
+                    case 5: dataSection
+                    case 6: helpSection
+                    default: infoSection
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var versionText: String {
@@ -183,8 +223,8 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 .frame(width: 190)
             }
-            row(title: "画面の向き", note: "このアプリは横画面で使う形です") {
-                Text("横画面固定")
+            row(title: "画面の向き", note: "起動時は横画面で、端末を回すと縦画面にもなります") {
+                Text("横・縦対応")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundColor(Theme.muted)
             }
@@ -319,8 +359,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             heading("ホーム画面ウィジェット", "ホーム画面を長押しして「＋」からPinfolioを選ぶと置けます。")
             helpRow("calendar", "今日の予定（中・大）", "今日の予定と進み具合を表示します。")
-            helpRow("calendar", "カレンダー（中・大）", "今月のカレンダーに、予定のある日へ付箋の印が付きます。テーマカラーと週の始まりも反映されます。")
-            helpRow("pin", "付箋（小・中）", "ピン留めした次の予定が付箋の形で表示されます。")
+            helpRow("calendar", "カレンダー（大）", "今月のカレンダーに、予定のある日へ付箋の印が付きます。テーマカラーと週の始まりも反映されます。")
+            helpRow("pin", "付箋（中）", "ピン留めした次の予定が付箋の形で表示されます。")
+            helpRow("timer", "集中タイマー（小）", "ダイヤルと残り時間を表示します。")
+            helpRow("note.text", "今週の予定（中）", "1週間の予定を曜日ごとに表示します。")
             row(title: "表示を更新", note: "予定を変えたのにウィジェットが古いときに押してください") {
                 Button {
                     store.save()

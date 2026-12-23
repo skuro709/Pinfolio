@@ -10,6 +10,7 @@ struct WeekView: View {
     @State private var weekStart: Date = Date().weekStart(monday: UserDefaults.standard.object(forKey: "weekStartsMonday") as? Bool ?? true)
 
     var body: some View {
+        GeometryReader { geo in
         VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Text("\(weekStart.text("yyyy年M月d日")) – \(weekStart.addingDays(6).text("M月d日"))")
@@ -32,15 +33,27 @@ struct WeekView: View {
                 RoundedRectangle(cornerRadius: 12).fill(Theme.green)
                     .shadow(color: .black.opacity(0.20), radius: 10, x: 0, y: 5)
 
-                HStack(spacing: 0) {
-                    page(days: Array(0..<4))
-                    SpiralRings(count: 11, vertical: true)
-                        .frame(width: 18)
-                        .padding(.vertical, 10)
-                    page(days: Array(4..<7), withProgress: true)
+                if geo.size.height > geo.size.width {
+                    VStack(spacing: 0) {
+                        page(days: Array(0..<4))
+                        SpiralRings(count: 11)
+                            .frame(height: 16)
+                            .padding(.horizontal, 10)
+                        page(days: Array(4..<7), withProgress: true)
+                    }
+                    .padding(7)
+                } else {
+                    HStack(spacing: 0) {
+                        page(days: Array(0..<4))
+                        SpiralRings(count: 11, vertical: true)
+                            .frame(width: 18)
+                            .padding(.vertical, 10)
+                        page(days: Array(4..<7), withProgress: true)
+                    }
+                    .padding(7)
                 }
-                .padding(7)
             }
+        }
         }
     }
 
@@ -67,14 +80,15 @@ struct WeekView: View {
             VStack(spacing: 1) {
                 Text(day.text("E"))
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(Theme.muted)
+                    .foregroundColor(Holidays.name(for: day) != nil ? Theme.danger : Theme.muted)
                 ZStack {
                     if isToday {
                         Circle().stroke(Theme.accent, lineWidth: 2).frame(width: 30, height: 30)
                     }
                     Text("\(Calendar.current.component(.day, from: day))")
                         .font(.system(size: 19, weight: .bold, design: .serif))
-                        .foregroundColor(isToday ? Theme.accent : Theme.ink)
+                        .foregroundColor(isToday ? Theme.accent
+                                         : (Holidays.name(for: day) != nil ? Theme.danger : Theme.ink))
                 }
             }
             .frame(width: 38)

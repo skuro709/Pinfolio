@@ -75,14 +75,32 @@ enum Shared {
         return saved.tasks
     }
 
+    static var focusMinutes: Int {
+        let v = UserDefaults(suiteName: appGroupID)?.integer(forKey: "focusMinutes") ?? 0
+        return v > 0 ? v : 25
+    }
+
+    static var focusRunning: Bool {
+        UserDefaults(suiteName: appGroupID)?.bool(forKey: "focusRunning") ?? false
+    }
+
+    static func focusRemaining(at date: Date) -> Int {
+        let shared = UserDefaults(suiteName: appGroupID)
+        if focusRunning, let end = shared?.object(forKey: "focusEndAt") as? Double {
+            return max(0, Int(ceil(end - date.timeIntervalSince1970)))
+        }
+        let v = shared?.integer(forKey: "focusRemaining") ?? 0
+        return v > 0 ? v : focusMinutes * 60
+    }
+
     static var sample: [WidgetTask] {
         let today = Calendar.current.startOfDay(for: Date())
         return [
-            WidgetTask(id: UUID(), title: "v2を出す", details: "", project: "Studio",
+            WidgetTask(id: UUID(), title: "買い物", details: "", project: "生活",
                        day: today, minutesOfDay: 600, color: "pink", pinned: true, done: false),
-            WidgetTask(id: UUID(), title: "チーム確認", details: "", project: "Studio",
+            WidgetTask(id: UUID(), title: "友達と昼食", details: "", project: "約束",
                        day: today, minutesOfDay: 780, color: "yellow", pinned: false, done: false),
-            WidgetTask(id: UUID(), title: "包装レビュー", details: "", project: "Forma",
+            WidgetTask(id: UUID(), title: "洗濯", details: "", project: "生活",
                        day: today, minutesOfDay: 930, color: "blue", pinned: false, done: true)
         ]
     }
@@ -108,10 +126,14 @@ struct Provider: TimelineProvider {
         let cal = Calendar.current
         let midnight = cal.startOfDay(for: now).addingTimeInterval(24 * 60 * 60)
         let tasks = Shared.loadTasks()
-        let entries = [
-            Entry(date: now, tasks: tasks),
-            Entry(date: midnight, tasks: tasks)
-        ]
+        var entries = [Entry(date: now, tasks: tasks)]
+        if Shared.focusRunning {
+            // タイマーの残り時間を1分ごとに進める
+            for i in 1...60 {
+                entries.append(Entry(date: now.addingTimeInterval(Double(i * 60)), tasks: tasks))
+            }
+        }
+        entries.append(Entry(date: midnight, tasks: tasks))
         completion(Timeline(entries: entries, policy: .after(midnight.addingTimeInterval(3600))))
     }
 }
@@ -138,4 +160,40 @@ func tasks(on day: Date, from tasks: [WidgetTask]) -> [WidgetTask] {
     return tasks
         .filter { cal.isDate($0.day, inSameDayAs: day) }
         .sorted { ($0.minutesOfDay ?? 24 * 60) < ($1.minutesOfDay ?? 24 * 60) }
+}
+
+enum WHolidays {
+    static func isHoliday(_ date: Date) -> Bool {
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: date)
+        if base(day) { return true }
+        var cursor = cal.date(byAdding: .day, value: -1, to: day) ?? day
+        while base(cursor) {
+            if cal.component(.weekday, from: cursor) == 1 { return true }
+            cursor = cal.date(byAdding: .day, value: -1, to: cursor) ?? cursor
+        }
+        let prev = cal.date(byAdding: .day, value: -1, to: day) ?? day
+        let next = cal.date(byAdding: .day, value: 1, to: day) ?? day
+        return base(prev) && base(next) && cal.component(.weekday, from: day) != 1
+    }
+
+    private static func base(_ date: Date) -> Bool {
+        let cal = Calendar.current
+        let y = cal.component(.year, from: date)
+        let m = cal.component(.month, from: date)
+        let d = cal.component(.day, from: date)
+        let weekday = cal.component(.weekday, from: date)
+        let nth = (d - 1) / 7 + 1
+        let fixed: [(Int, Int)] = [(1,1),(2,11),(2,23),(4,29),(5,3),(5,4),(5,5),
+                                   (8,11),(11,3),(11,23)]
+        if fixed.contains(where: { $0.0 == m && $0.1 == d }) { return true }
+        if weekday == 2 && [(1,2),(7,3),(9,3),(10,2)].contains(where: { $0.0 == m && $0.1 == nth }) {
+            return true
+        }
+        func equinox(spring: Bool) -> Int {
+            let b = spring ? 20.8431 : 23.2488
+            return Int(b + 0.242194 * Double(y - 1980) - Double((y - 1980) / 4))
+        }
+        return (m == 3 && d == equinox(spring: true)) || (m == 9 && d == equinox(spring: false))
+    }
 }

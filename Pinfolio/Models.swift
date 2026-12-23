@@ -199,6 +199,21 @@ final class FocusEngine: ObservableObject {
         guard !running else { return }
         minutes = min(60, max(1, value))
         remaining = minutes * 60
+        shareState()
+    }
+
+    // タイマーウィジェット用に状態を共有する
+    func shareState() {
+        let shared = UserDefaults(suiteName: Store.appGroupID)
+        shared?.set(minutes, forKey: "focusMinutes")
+        shared?.set(remaining, forKey: "focusRemaining")
+        shared?.set(running, forKey: "focusRunning")
+        if let end = endDate {
+            shared?.set(end.timeIntervalSince1970, forKey: "focusEndAt")
+        } else {
+            shared?.removeObject(forKey: "focusEndAt")
+        }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func startPause() {
@@ -209,11 +224,13 @@ final class FocusEngine: ObservableObject {
             endDate = nil
             running = false
             cancelNotice()
+            shareState()
         } else {
             if remaining <= 0 { remaining = minutes * 60 }
             endDate = Date().addingTimeInterval(TimeInterval(remaining))
             running = true
             scheduleNotice(after: remaining)
+            shareState()
         }
     }
 
@@ -222,6 +239,7 @@ final class FocusEngine: ObservableObject {
         endDate = nil
         remaining = minutes * 60
         cancelNotice()
+        shareState()
     }
 
     // 終了した瞬間だけtrueを返す。閉じている間も終了時刻から数える
@@ -231,6 +249,7 @@ final class FocusEngine: ObservableObject {
         if remaining <= 0 {
             running = false
             endDate = nil
+            shareState()
             return true
         }
         return false
@@ -367,5 +386,71 @@ final class AppSettings: ObservableObject {
         defaultFocusMinutes = minutes > 0 ? minutes : 25
         haptics = d.object(forKey: "haptics") as? Bool ?? true
         sound = d.object(forKey: "sound") as? Bool ?? false
+    }
+}
+
+// 日本の祝日
+enum Holidays {
+    static func name(for date: Date) -> String? {
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: date)
+        if let name = baseName(for: day) { return name }
+        // 振替休日: 日曜の祝日の翌日以降の最初の平日
+        var cursor = cal.date(byAdding: .day, value: -1, to: day) ?? day
+        while baseName(for: cursor) != nil {
+            if cal.component(.weekday, from: cursor) == 1 {
+                return "振替休日"
+            }
+            cursor = cal.date(byAdding: .day, value: -1, to: cursor) ?? cursor
+        }
+        // 国民の休日: 前後が祝日の平日
+        let prev = cal.date(byAdding: .day, value: -1, to: day) ?? day
+        let next = cal.date(byAdding: .day, value: 1, to: day) ?? day
+        if baseName(for: prev) != nil && baseName(for: next) != nil
+            && cal.component(.weekday, from: day) != 1 {
+            return "国民の休日"
+        }
+        return nil
+    }
+
+    private static func baseName(for date: Date) -> String? {
+        let cal = Calendar.current
+        let y = cal.component(.year, from: date)
+        let m = cal.component(.month, from: date)
+        let d = cal.component(.day, from: date)
+        let weekday = cal.component(.weekday, from: date)
+        let nth = (d - 1) / 7 + 1
+
+        switch (m, d) {
+        case (1, 1): return "元日"
+        case (2, 11): return "建国記念の日"
+        case (2, 23): return "天皇誕生日"
+        case (4, 29): return "昭和の日"
+        case (5, 3): return "憲法記念日"
+        case (5, 4): return "みどりの日"
+        case (5, 5): return "こどもの日"
+        case (8, 11): return "山の日"
+        case (11, 3): return "文化の日"
+        case (11, 23): return "勤労感謝の日"
+        default: break
+        }
+        if weekday == 2 {
+            switch (m, nth) {
+            case (1, 2): return "成人の日"
+            case (7, 3): return "海の日"
+            case (9, 3): return "敬老の日"
+            case (10, 2): return "スポーツの日"
+            default: break
+            }
+        }
+        if m == 3 && d == equinoxDay(year: y, spring: true) { return "春分の日" }
+        if m == 9 && d == equinoxDay(year: y, spring: false) { return "秋分の日" }
+        return nil
+    }
+
+    private static func equinoxDay(year: Int, spring: Bool) -> Int {
+        let base = spring ? 20.8431 : 23.2488
+        let diff = Double(year - 1980)
+        return Int(base + 0.242194 * diff - Double((year - 1980) / 4))
     }
 }

@@ -13,12 +13,28 @@ struct DayZoomView: View {
                 .ignoresSafeArea()
                 .onTapGesture { onClose() }
 
-            HStack(spacing: 16) {
-                dateCard
-                editorCard
+            GeometryReader { geo in
+                Group {
+                    if geo.size.height > geo.size.width {
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 14) {
+                                dateCard
+                                editorCard
+                            }
+                            .padding(16)
+                        }
+                    } else {
+                        HStack(spacing: 16) {
+                            dateCard
+                            editorCard
+                        }
+                        .padding(16)
+                        .frame(maxWidth: 640, maxHeight: 332)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(16)
-            .frame(maxWidth: 640, maxHeight: 332)
+            .frame(maxWidth: 640, maxHeight: 640)
             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.paper.opacity(0.97)))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line, lineWidth: 1))
             .shadow(color: .black.opacity(0.28), radius: 24, x: 0, y: 12)

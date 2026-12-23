@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct PinfolioApp: App {
@@ -13,6 +14,13 @@ struct PinfolioApp: App {
                 .environmentObject(engine)
                 .environmentObject(settings)
                 .preferredColorScheme(.light)
+                .onAppear {
+                    // 起動時は横画面。あとは端末の向きに合わせて回転できる
+                    if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                        scene.requestGeometryUpdate(
+                            .iOS(interfaceOrientations: .landscape))
+                    }
+                }
         }
     }
 }

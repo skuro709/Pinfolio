@@ -6,18 +6,39 @@ struct FocusView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 18) {
-                VStack(spacing: 6) {
-                    Dial(engine: engine)
-                        .frame(width: min(geo.size.height - 34, geo.size.width * 0.42),
-                               height: min(geo.size.height - 34, geo.size.width * 0.42))
-                    Text(engine.running ? "集中しています" : "ダイヤルを回して時間を設定")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(Theme.muted)
+            let portrait = geo.size.height > geo.size.width
+            Group {
+            if portrait {
+                VStack(spacing: 12) {
+                    dialBlock(geo: geo, portrait: true)
+                    controlCard(geo: geo, portrait: true)
                 }
-                .frame(maxWidth: .infinity)
+            } else {
+            HStack(spacing: 18) {
+                dialBlock(geo: geo, portrait: false)
+                controlCard(geo: geo, portrait: false)
+            }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
 
-                PaperCard {
+    private func dialBlock(geo: GeometryProxy, portrait: Bool) -> some View {
+        let side = portrait
+            ? min(geo.size.width * 0.78, geo.size.height * 0.42)
+            : min(geo.size.height - 34, geo.size.width * 0.42)
+        return VStack(spacing: 6) {
+            Dial(engine: engine)
+                .frame(width: side, height: side)
+            Text(engine.running ? "集中しています" : "ダイヤルを回して時間を設定")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(Theme.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func controlCard(geo: GeometryProxy, portrait: Bool) -> some View {
+        PaperCard {
                     ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Focus timer")
@@ -133,10 +154,8 @@ struct FocusView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .frame(width: min(360, geo.size.width * 0.46))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(width: portrait ? geo.size.width : min(360, geo.size.width * 0.46))
     }
 
     private var openTasks: [TaskItem] {
@@ -193,13 +212,25 @@ struct Dial: View {
                     Circle()
                         .stroke(Color.white.opacity(0.35), lineWidth: 1.5)
                         .padding(size * 0.035)
-                    // 針
+                    // 針（時計のように滑らかに進む）
                     Capsule()
                         .fill(Color.white)
                         .frame(width: size * 0.022, height: size * 0.24)
                         .offset(y: -size * 0.17)
                         .rotationEffect(.degrees(needleDegrees))
+                        .animation(engine.running ? .linear(duration: 1.0) : .easeOut(duration: 0.25),
+                                   value: needleDegrees)
                         .shadow(color: .black.opacity(0.25), radius: 2, x: 0, y: 1)
+                    // 秒針
+                    if engine.running || engine.started {
+                        Capsule()
+                            .fill(Color.white.opacity(0.85))
+                            .frame(width: size * 0.008, height: size * 0.30)
+                            .offset(y: -size * 0.11)
+                            .rotationEffect(.degrees(secondDegrees))
+                            .animation(engine.running ? .linear(duration: 1.0) : nil,
+                                       value: secondDegrees)
+                    }
                     Circle()
                         .fill(Color.white.opacity(0.9))
                         .frame(width: size * 0.045, height: size * 0.045)
@@ -224,6 +255,11 @@ struct Dial: View {
                     }
             )
         }
+    }
+
+    private var secondDegrees: Double {
+        // 分の境目で角度が跳んで1周しないよう、経過分だけ戻し続ける
+        Double(engine.remaining - engine.minutes * 60) / 60.0 * 360.0
     }
 
     private var needleDegrees: Double {
@@ -259,6 +295,7 @@ struct MiniDial: View {
                 .frame(width: 2.4, height: 11)
                 .offset(y: -7)
                 .rotationEffect(.degrees(Double(engine.remaining) / 3600.0 * 360.0))
+                .animation(engine.running ? .linear(duration: 1.0) : nil, value: engine.remaining)
         }
         .frame(width: 46, height: 46)
     }
