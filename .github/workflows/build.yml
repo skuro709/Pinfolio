@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15 # macos-latestは混雑してる
+
     steps:
       - uses: actions/checkout@v4
 
